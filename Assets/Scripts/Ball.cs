@@ -17,7 +17,7 @@ public class Ball : MonoBehaviour
         var velocity = m_Rigidbody.linearVelocity;
         
         //after a collision we accelerate a bit
-        velocity += velocity.normalized * 0.01f;
+        velocity += velocity.normalized * 0.02f; // zorluk seviyesi
         
         //check if we are not going totally vertically as this would lead to being stuck, we add a little vertical force
         if (Vector3.Dot(velocity.normalized, Vector3.up) < 0.1f)
@@ -25,10 +25,13 @@ public class Ball : MonoBehaviour
             velocity += velocity.y > 0 ? Vector3.up * 0.5f : Vector3.down * 0.5f;
         }
 
+        // Seçilen zorluğa göre maksimum hız tavanı (başlangıç hızının +1.5 fazlası)
+        float maxSpeed = StartManager.Instance != null ? StartManager.Instance.difficultySpeed + 1.5f : 5.0f;
+
         //max velocity
-        if (velocity.magnitude > 3.0f)
+        if (velocity.magnitude > maxSpeed)
         {
-            velocity = velocity.normalized * 3.0f;
+            velocity = velocity.normalized * maxSpeed;
         }
 
         m_Rigidbody.linearVelocity = velocity;

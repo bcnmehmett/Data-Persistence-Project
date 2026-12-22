@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using UnityEngine.InputSystem; // MIGRATED: New Input System namespace
+using UnityEngine.InputSystem;
+using TMPro; 
+using System.IO;
+using System.Linq; // MIGRATED: New Input System namespace
 
 public class MainManager : MonoBehaviour
 {
@@ -12,15 +15,22 @@ public class MainManager : MonoBehaviour
     public Rigidbody Ball;
 
     public Text ScoreText;
+    public Text username;
+    public Text bestPoint;
     public GameObject GameOverText;
 
     private bool m_Started = false;
     private int m_Points;
+    private int best_point;
 
     private bool m_GameOver = false;
 
+    [HideInInspector]
+    public List<int> point_list = new List<int>();
+
     // MIGRATED: InputAction replaces Input.GetKeyDown(KeyCode.Space)
     private InputAction m_LaunchAction;
+
 
     // MIGRATED: bind the Space key as a button action
     void Awake()
@@ -42,7 +52,16 @@ public class MainManager : MonoBehaviour
 
     // Start is called before the first frame update
     void Start()
-    {
+    {  
+        if (StartManager.Instance != null)
+        {
+            username.text = StartManager.Instance.playerName;
+        }
+
+        // Oyun başlayınca en iyi puanı çekelim
+        LoadBestPoint();
+        bestPoint.text = "Best Point: " + best_point.ToString();
+
         const float step = 0.6f;
         int perLine = Mathf.FloorToInt(4.0f / step);
 
@@ -71,7 +90,10 @@ public class MainManager : MonoBehaviour
                 forceDir.Normalize();
 
                 Ball.transform.SetParent(null);
-                Ball.AddForce(forceDir * 2.0f, ForceMode.VelocityChange);
+
+                // seviye ayarlama
+                float launchSpeed = StartManager.Instance != null ? StartManager.Instance.difficultySpeed : 3.5f;
+                Ball.AddForce(forceDir * launchSpeed, ForceMode.VelocityChange);
             }
         }
         else if (m_GameOver)
@@ -92,6 +114,62 @@ public class MainManager : MonoBehaviour
     public void GameOver()
     {
         m_GameOver = true;
+        // Puanı kalıcı olarak kaydet
+        SavePoint();
         GameOverText.SetActive(true);
     }
+
+    public void SavePoint()
+    {    
+        point_list.Add(m_Points);
+        point_list.Sort(); // küçükten büyüğe listelendi.
+        if (point_list.Count > 3)
+        {
+            // listedeki en düşük puanı sil:
+            //point_list.Remove(point_list.Min());
+            point_list.RemoveAt(0); 
+        } 
+        
+        SaveData data = new SaveData();
+        data.bestPoints = point_list;  
+        string json = JsonUtility.ToJson(data);
+        File.WriteAllText(Application.persistentDataPath + "/savefile.json", json); 
+    }
+
+    public void LoadBestPoint()
+    {
+        // JSON'dan veri okuma:
+        string path = Application.persistentDataPath + "/savefile.json";
+        if (File.Exists(path)) // yerelde kayıt var mı?
+        {
+            string json = File.ReadAllText(path);
+            SaveData data = JsonUtility.FromJson<SaveData>(json);
+
+            if (data.bestPoints != null && data.bestPoints.Count > 0)
+            {
+                point_list = data.bestPoints;
+                point_list.Sort();
+                // küçükten büyüğe sıralı olduğu için en yüksek eleman son elemandır
+                best_point = point_list[point_list.Count - 1];
+            }
+            else
+            {
+                point_list = new List<int>();
+                best_point = 0;
+            }
+ 
+            
+        }
+        else // yoksa
+        {
+            best_point = 0;
+        }
+    }
+}
+
+[System.Serializable]
+class SaveData
+{
+    public List<int> bestPoints = new List<int>();
+
 }
